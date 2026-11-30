@@ -4,85 +4,59 @@ on:
   workflow_dispatch:
     inputs:
       session_minutes:
-        description: 'Durata sessione in minuti'
+        description: 'Durata in minuti'
         required: true
-        default: '360'
-        type: choice
-        options:
-                    - '60'
-                    - '120'
-                    - '180'
-                    - '360'
-                    - '540'
+        default: '120'
 
 jobs:
   cloud-pc:
     runs-on: windows-latest
     timeout-minutes: 360
-
     steps:
-            - name: Checkout
+      - name: Checkout
         uses: actions/checkout@v4
 
-            - name: Install Tailscale
+      - name: Install Tailscale
         uses: tailscale/github-action@v2
         with:
           authkey: ${{ secrets.TAILSCALE_AUTH_KEY }}
           version: latest
 
-            - name: Install RustDesk
+      - name: Install RustDesk
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "https://github.com/rustdesk/rustdesk/releases/download/1.3.0/rustdesk-1.3.0-x86_64.exe" -OutFile "$env:TEMP\RustDesk.exe"
           Start-Process "$env:TEMP\RustDesk.exe" -ArgumentList "--silent-install" -Wait
           Start-Sleep -Seconds 10
 
-            - name: Setup Remote - TECH Decode
+      - name: Setup Remote
         shell: pwsh
         run: |
           Write-Host "TECH Decode Cloud PC"
-          Write-Host "Setup in corso..."
-
-          # Disabilita blocco schermo / standby
           Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name ScreenSaveActive -Value 0 -ErrorAction SilentlyContinue
           powercfg /change standby-timeout-ac 0
           powercfg /change monitor-timeout-ac 0
-
-          # Abilita RDP
-          Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0 -ErrorAction SilentlyContinue
-          Enable-NetFirewallRule -DisplayGroup "Remote Desktop" -ErrorAction SilentlyContinue
-
           Write-Host "Setup completato!"
 
-            - name: Session - Connect now
+      - name: Session - Connect now
         shell: pwsh
         run: |
           $MINUTES = [int]"${{ inputs.session_minutes }}"
           Write-Host "TECH Decode Cloud PC"
           Write-Host "RustDesk direct address:"
           Write-Host "Open TECH Decode Launcher"
-
           $TAILSCALE_IP = (tailscale ip -4)
           Write-Host "Tailscale IP: $TAILSCALE_IP"
-          Write-Host "RustDesk Password: ${{ secrets.RUSTDESK_PASSWORD }}"
-
           Write-Host "Sessione attiva per $MINUTES minuti..."
-
           $end = (Get-Date).AddMinutes($MINUTES)
-          $name = "TECH Decode Cloud PC"
-
           while ((Get-Date) -lt $end) {
             $remaining = [math]::Ceiling(($end - (Get-Date)).TotalMinutes)
-            Write-Host "Session remaining: $remaining minutes - $name"
-            Write-Host "Tailscale IP: $TAILSCALE_IP - Keep alive"
-            Write-Host "Still alive..."
-
-            Start-Sleep -Seconds (5*60)
+            Write-Host "Session remaining: $remaining minutes"
+            Start-Sleep -Seconds 300
           }
+          Write-Host "Session expired"
 
-          Write-Host "Session expired, disconnect and clean up..."
-
-            - name: Disconnect and clean up
+      - name: Disconnect and clean up
         if: always()
         shell: pwsh
         run: |
