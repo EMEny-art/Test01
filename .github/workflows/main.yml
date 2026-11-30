@@ -9,7 +9,20 @@ on:
         default: '120'
 
 jobs:
-  cloud-pc:  
+  cloud-pc: 
+  on:
+  workflow_dispatch:
+    inputs:
+      session_minutes:
+        description: "Durata in minuti"
+        required: true
+        default: "120"
+        type: choice
+        options:
+          - "60"
+          - "120"
+          - "180"
+          - "360"
     runs-on: windows-latest
     timeout-minutes: 360
     steps:
