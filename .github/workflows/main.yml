@@ -9,7 +9,7 @@ on:
         default: '120'
 
 jobs:
-  cloud-pc:
+  cloud-pc:  
     runs-on: windows-latest
     timeout-minutes: 360
     steps:
